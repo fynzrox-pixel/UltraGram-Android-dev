@@ -1,5 +1,6 @@
 package com.ultragram.android.ui.screens.chats
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -12,21 +13,32 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.google.gson.Gson
 import com.ultragram.android.data.AppSettings
 import com.ultragram.android.data.WebSocketManager
 import com.ultragram.android.data.model.Message
 import com.ultragram.android.data.network.NetworkModule
 import com.ultragram.android.data.network.friendlyMessage
-import com.ultragram.android.ui.theme.UgDanger
-import com.ultragram.android.ui.theme.UgMuted
-import com.ultragram.android.ui.theme.UgSuccess
+import com.ultragram.android.ui.theme.*
 import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+
+private val BgDeep = Color(0xFF05050A)
+private val BgCard = Color(0xFF0F0F1A)
+private val BgField = Color(0xFF16162A)
+private val BorderSubtle = Color(0xFF2A2A4A)
+private val GradientStart = Color(0xFF8657FF)
+private val GradientEnd = Color(0xFF3C8DFF)
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -106,26 +118,27 @@ fun ChatScreen(navController: androidx.navigation.NavController, chatId: String?
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Чат") },
+                title = {
+                    Text("Чат", color = Color.White, fontWeight = FontWeight.Bold)
+                },
                 navigationIcon = {
                     IconButton(onClick = { navController.popBackStack() }) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Назад")
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Назад", tint = Color.White)
                     }
                 },
-                actions = {
-                    TextButton(onClick = { loadMessages() }) { Text("Обновить") }
-                }
+                colors = TopAppBarDefaults.topAppBarColors(containerColor = BgDeep)
             )
-        }
+        },
+        containerColor = BgDeep
     ) { pad ->
         Column(Modifier.padding(pad).fillMaxSize()) {
             if (loading) {
                 Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
-                    CircularProgressIndicator()
+                    CircularProgressIndicator(color = GradientStart)
                 }
             } else if (messages.isEmpty()) {
                 Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
-                    Text("Сообщений пока нет", color = UgMuted)
+                    Text("Сообщений пока нет", color = UgMuted, style = MaterialTheme.typography.bodyLarge)
                 }
             } else {
                 LazyColumn(
@@ -144,22 +157,34 @@ fun ChatScreen(navController: androidx.navigation.NavController, chatId: String?
                 Text(
                     it,
                     color = UgDanger,
-                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+                    style = MaterialTheme.typography.labelMedium
                 )
             }
 
-            HorizontalDivider()
+            // Input bar
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
+                    .background(BgDeep)
                     .padding(8.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 OutlinedTextField(
                     value = input,
                     onValueChange = { input = it },
-                    placeholder = { Text("Сообщение…") },
+                    placeholder = { Text("Сообщение…", color = UgMuted) },
                     maxLines = 4,
+                    shape = RoundedCornerShape(24.dp),
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedBorderColor = GradientStart,
+                        unfocusedBorderColor = BorderSubtle,
+                        focusedContainerColor = BgField,
+                        unfocusedContainerColor = BgField,
+                        cursorColor = GradientStart,
+                        focusedTextColor = Color.White,
+                        unfocusedTextColor = Color.White
+                    ),
                     modifier = Modifier.weight(1f)
                 )
                 Spacer(Modifier.width(8.dp))
@@ -186,12 +211,17 @@ fun ChatScreen(navController: androidx.navigation.NavController, chatId: String?
                                 sending = false
                             }
                         }
-                    }
+                    },
+                    colors = IconButtonDefaults.filledIconButtonColors(
+                        containerColor = GradientStart,
+                        contentColor = Color.White
+                    )
                 ) {
                     if (sending) {
                         CircularProgressIndicator(
                             modifier = Modifier.size(20.dp),
-                            strokeWidth = 2.dp
+                            strokeWidth = 2.dp,
+                            color = Color.White
                         )
                     } else {
                         Icon(Icons.Default.Send, contentDescription = "Отправить")
@@ -210,9 +240,8 @@ private fun MessageBubble(message: Message) {
         horizontalArrangement = if (mine) Arrangement.End else Arrangement.Start
     ) {
         Surface(
-            shape = RoundedCornerShape(14.dp),
-            color = if (mine) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant,
-            tonalElevation = 1.dp,
+            shape = RoundedCornerShape(16.dp),
+            color = if (mine) GradientStart.copy(alpha = 0.85f) else BgCard,
             modifier = Modifier.widthIn(max = 300.dp)
         ) {
             Column(Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
@@ -220,21 +249,27 @@ private fun MessageBubble(message: Message) {
                     Text(
                         message.senderId.take(8),
                         style = MaterialTheme.typography.labelMedium,
-                        color = if (message.senderId.isNotBlank()) UgSuccess else UgMuted,
+                        color = UgSuccess,
                         fontWeight = FontWeight.SemiBold
                     )
                 }
                 Text(
                     message.content ?: "",
-                    color = if (mine) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant
+                    color = Color.White
                 )
                 Text(
                     SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date(message.createdAt)),
-                    style = MaterialTheme.typography.labelMedium,
-                    color = if (mine) MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.7f)
-                    else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
+                    style = MaterialTheme.typography.labelSmall,
+                    color = Color.White.copy(alpha = 0.6f)
                 )
             }
         }
+    }
+}
+
+@Preview(showBackground = true, backgroundColor = 0xFF05050A)
+@Composable
+fun ChatScreenPreview() {
+    UltraGramTheme {
     }
 }
